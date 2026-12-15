@@ -49,6 +49,9 @@ button:disabled { opacity:.55; cursor:not-allowed; }
 .actions button { width:auto; min-width:135px; }
 .statgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
 .stat { border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
+.overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.overview .stat { background:var(--bg); }
+.overviewScope { margin:6px 0 0; text-align:center; }
 .stat b { display:block; font-size:24px; }
 .missed { margin-top:14px; }
 .missed article, .bank-item { border-top:1px solid var(--border); padding:12px 0; }
@@ -106,21 +109,31 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
 <section class="panel" id="setup">
   <div class="small" style="font-weight:bold;letter-spacing:1.4px;margin-bottom:8px">IPAP Adaptive Test Program</div>
   <h1>AP 2 Block 1</h1>
-  <p class="notice" id="answerKeyRevision"><strong>423 lecture questions</strong> across 11 sections. Select <strong>Instructor Review</strong> separately for 219 review questions.</p>
-
-  <div class="notice small">
-    <strong>Adaptive mastery:</strong> a missed question enters the Incorrect Bank. You can manually remove it at any time, or let it stay there until you answer it correctly
-    <strong>3 times in a row</strong>. Adaptive quizzes deliberately pull bank questions more often until they are mastered.<br><br>
-    <strong>Coverage rule:</strong> questions you answer correctly and that are not in the active Incorrect Bank will not recycle until every question in your selected test pool has been shown once. The only exception is an active Incorrect Bank question, which may repeat sooner so you can reach the 3-correct mastery streak.
+  <div class="statgrid overview">
+    <div class="stat"><b id="overallAccuracy">—</b><span class="small">Overall accuracy</span></div>
+    <div class="stat"><b id="overallMastered">0</b><span class="small">Mastered from bank</span></div>
   </div>
-
-  <p id="statsScope" class="small"></p>
-  <div class="statgrid">
-    <div class="stat"><b id="bankCount">0</b><span class="small">Incorrect bank</span></div>
-    <div class="stat"><b id="masteredCount">0</b><span class="small">Mastered from bank</span></div>
-    <div class="stat"><b id="attemptCount">0</b><span class="small">Total attempts</span></div>
-    <div class="stat"><b id="accuracy">—</b><span class="small">Lifetime accuracy</span></div>
-  </div>
+  <p class="small overviewScope">All attempts across lectures and Instructor Review</p>
+  <details>
+    <summary>Section statistics</summary>
+    <p id="statsScope" class="small"></p>
+    <div class="statgrid">
+      <div class="stat"><b id="bankCount">0</b><span class="small">Incorrect bank</span></div>
+      <div class="stat"><b id="masteredCount">0</b><span class="small">Mastered from bank</span></div>
+      <div class="stat"><b id="attemptCount">0</b><span class="small">Total attempts</span></div>
+      <div class="stat"><b id="accuracy">—</b><span class="small">Lifetime accuracy</span></div>
+    </div>
+  </details>
+  <details>
+    <summary>How the quiz works</summary>
+    <p class="notice" id="answerKeyRevision"><strong>423 lecture questions</strong> across 11 sections. Select <strong>Instructor Review</strong> separately for 219 review questions.</p>
+  
+    <div class="notice small">
+      <strong>Adaptive mastery:</strong> a missed question enters the Incorrect Bank. You can manually remove it at any time, or let it stay there until you answer it correctly
+      <strong>3 times in a row</strong>. Adaptive quizzes deliberately pull bank questions more often until they are mastered.<br><br>
+      <strong>Coverage rule:</strong> questions you answer correctly and that are not in the active Incorrect Bank will not recycle until every question in your selected test pool has been shown once. The only exception is an active Incorrect Bank question, which may repeat sooner so you can reach the 3-correct mastery streak.
+    </div>
+  </details>
 
   <div class="grid" style="margin-top:16px">
     <label>Section
@@ -722,18 +735,33 @@ function renderReviewRecommendations(){
   }).join("");
 }
 
+function studyStats(section){
+  let attempts=0, correct=0, mastered=0, bank=0;
+  for(const q of ALL){
+    if(section && !isInSection(q,section)) continue;
+    const stats=progress[q.id];
+    if(!stats) continue;
+    attempts+=stats.attempts || 0;
+    correct+=stats.correct || 0;
+    if(stats.mastered) mastered++;
+    if(stats.inBank) bank++;
+  }
+  const accuracy=attempts ? Math.round(correct/attempts*100)+"%" : "—";
+  return {accuracy,mastered,attempts,bank};
+}
+
 function updateLifetimeUI(){
+  const overall=studyStats();
+  $("overallAccuracy").textContent=overall.accuracy;
+  $("overallMastered").textContent=overall.mastered;
+
   const day=$("day").value;
-  $("statsScope").textContent=`Historical statistics — ${day === "All" ? "All sections" : day}`;
-  const vals=ALL.filter(q=>isInSection(q,day)).map(q=>statFor(q.id));
-  const bank=vals.filter(s=>s.inBank).length;
-  const mastered=vals.filter(s=>s.mastered).length;
-  const attempts=vals.reduce((n,s)=>n+(s.attempts||0),0);
-  const corr=vals.reduce((n,s)=>n+(s.correct||0),0);
-  $("bankCount").textContent=bank;
-  $("masteredCount").textContent=mastered;
-  $("attemptCount").textContent=attempts;
-  $("accuracy").textContent=attempts ? Math.round(corr/attempts*100)+"%" : "—";
+  const section=studyStats(day);
+  $("statsScope").textContent=day==="All" ? "All lecture sections" : day==="Block 3 Review" ? "Instructor Review" : day;
+  $("bankCount").textContent=section.bank;
+  $("masteredCount").textContent=section.mastered;
+  $("attemptCount").textContent=section.attempts;
+  $("accuracy").textContent=section.accuracy;
   renderBankList();
   renderRemovedList();
   renderReviewRecommendations();
