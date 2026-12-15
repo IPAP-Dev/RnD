@@ -134,6 +134,11 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
     </ol>
     <p><strong>Incorrect Bank</strong> stores misses. Answer correctly 3 times in a row to master a question, or remove it manually.</p>
     <p><strong>Pause and save</strong> lets you resume later in the same browser.</p>
+    <p><strong>Switching devices?</strong> The same link works on your Mac, iPad, or iPhone. Your progress and lifetime accuracy don’t sync automatically.</p>
+    <ol style="padding-left:1.4em;line-height:1.5">
+      <li>Before switching, tap <strong>Save Progress</strong>. Save the file to iCloud Drive or send it to your other device.</li>
+      <li>On the other device, open the same link, tap <strong>Load Progress</strong>, and select that file.</li>
+    </ol>
   </details>
 
   <div class="grid" style="margin-top:16px">
@@ -401,7 +406,7 @@ function formatSavedTime(iso){
 }
 
 function updateStorageStatus(){
-  $("storageStatus").textContent = (storageAvailable ? "Auto-save is on for this browser. " : "Auto-save is unavailable in this browser. ") + "Before switching chats or devices, choose Save Progress and keep the downloaded JSON file. Open this program in the new chat, then choose Load Progress and select that file. Your history, custom questions, question edits, settings, and unfinished quiz are included.";
+  $("storageStatus").textContent = (storageAvailable ? "Auto-save is on for this browser. " : "Auto-save is unavailable in this browser. ") + "Switching devices? Use Save Progress here, then open the same link on your other device and use Load Progress to select the saved file. Loading replaces the progress in that browser.";
 }
 
 function showResumeSessionPanel(){
