@@ -128,6 +128,7 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
     <summary>How the quiz works</summary>
     <ol style="padding-left:1.4em;line-height:1.5">
       <li><strong>Choose a section.</strong> All Sections includes 423 lecture questions. Instructor Review has 219 separate questions.</li>
+      <li><strong>Choose a source.</strong> All Questions includes AI-generated questions, instructor questions, and your own within the selected section.</li>
       <li style="margin-top:8px"><strong>Tap Start quiz</strong> for 25 questions by default. Adaptive mode mixes new questions with past misses.</li>
       <li style="margin-top:8px"><strong>Check the slide</strong> after answering. Guessed correctly? Tap <strong>I guessed</strong> to practice it again.</li>
     </ol>
@@ -161,8 +162,8 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
         <option value="Incorrect">Incorrect Bank only</option>
       </select>
     </label>
-    <label>Question source
-      <select id="source"><option value="Random" selected>All questions</option><option value="Slides">Slide questions</option><option value="Custom">My added questions</option></select>
+    <label>Question Source
+      <select id="source"><option value="Random" selected>All Questions</option><option value="Slides">AI-Generated Questions</option><option value="Custom">My Questions</option></select>
     </label>
   </div>
 
@@ -519,12 +520,19 @@ function hasStudyPicture(q){
   return Boolean(PICTURE_QUESTIONS[q.imageKey]);
 }
 
+function questionSource(q){
+  if(q.quiz==="Custom") return "Custom";
+  return INSTRUCTOR_SOURCE[q.id] ? "Instructor" : q.quiz;
+}
+function questionSourceLabel(q){
+  return {Slides:"AI-Generated Questions",Custom:"My Questions",Instructor:"Instructor Questions"}[questionSource(q)] || "Other";
+}
 function flattenPool(day,order,source,format="Both"){
   return ALL.filter(q=>
     !statFor(q.id).excluded &&
     isInSection(q,day) &&
     (order==="Mixed" || q.order===order) &&
-    (source==="Random" || q.quiz===source) &&
+    (source==="Random" || questionSource(q)===source) &&
     (format==="Both" || hasStudyPicture(q)===(format==="CoverAndReveal"))
   );
 }
@@ -871,7 +879,7 @@ function render(){
   const cForCoverage=lastSettings ? normalizeCoverage(lastSettings,baseForCoverage,false) : {cycle:1,seen:{}};
   const seenForCoverage=baseForCoverage.filter(q=>cForCoverage.seen[q.id]).length;
   const coverageText=baseForCoverage.length ? ` • Coverage ${seenForCoverage}/${baseForCoverage.length}` : "";
-  $("meta").textContent=`${item.day} • ${item.order==="Instructor"?"Instructor self-assessment":item.order+" order"} • ${item.quiz}${bankText}${coverageText} • ${sourceLabel(item)}`;
+  $("meta").textContent=`${item.day} • ${item.order==="Instructor"?"Instructor self-assessment":item.order+" order"} • ${questionSourceLabel(item)}${bankText}${coverageText} • ${sourceLabel(item)}`;
 $("qtext").textContent=item.q;
   $("questionMedia").innerHTML=questionMedia(item);
 
@@ -1439,7 +1447,7 @@ function renderWholeBank(){
   const term=$("bankSearch").value.toLowerCase(),day=$("bankDay").value;
   const rows=ALL.filter(q=>(day==="BankAll"||isInSection(q,day))&&[q.q,...q.o].join(" ").toLowerCase().includes(term));
   $("wholeBankCount").textContent=`${rows.length} of ${ALL.length} questions`;
-  $("wholeBankList").innerHTML=rows.map(q=>`<article class="bank-item"><strong>${escapeHtml(q.q)}</strong><p class="small">${q.day} · ${q.quiz} · ${q.order} order · ${escapeHtml(sourceLabel(q))}${questionEdits[q.id]?" · Edited":""}${statFor(q.id).excluded?" · Removed from quizzes":""}</p>${instructorNote(q)}${bankQuestionMedia(q)}<ol type="A">${q.o.map((o,i)=>`<li>${escapeHtml(o)}${i===q.a?" <strong>— Correct answer</strong>":""}</li>`).join("")}</ol><button type="button" class="secondary" data-edit="${escapeHtml(q.id)}">Edit question / answers</button> ${sourceButton(q)}</article>`).join("");
+  $("wholeBankList").innerHTML=rows.map(q=>`<article class="bank-item"><strong>${escapeHtml(q.q)}</strong><p class="small">${q.day} · ${questionSourceLabel(q)} · ${q.order} order · ${escapeHtml(sourceLabel(q))}${questionEdits[q.id]?" · Edited":""}${statFor(q.id).excluded?" · Removed from quizzes":""}</p>${instructorNote(q)}${bankQuestionMedia(q)}<ol type="A">${q.o.map((o,i)=>`<li>${escapeHtml(o)}${i===q.a?" <strong>— Correct answer</strong>":""}</li>`).join("")}</ol><button type="button" class="secondary" data-edit="${escapeHtml(q.id)}">Edit question / answers</button> ${sourceButton(q)}</article>`).join("");
 }
 function openEditor(id){
   const q=ALL.find(q=>q.id===id);if(!q)return;editingId=id;
@@ -1459,7 +1467,7 @@ $("editForm").onsubmit=e=>{
   if(quizInProgress)render();saveProgress();renderWholeBank();
 };
 
-$("day").addEventListener("change",()=>{ $("source").value="Random";updateCoverageStatus();saveProgress(); });
+
 function validateCustomQuestions(items){
   if(!Array.isArray(items))throw new Error('Invalid custom questions.');
   const ids=new Set();
