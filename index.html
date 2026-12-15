@@ -150,7 +150,12 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
   </div>
 
   <p id="coverageStatus" class="small storage"></p>
+  <div id="resumeSessionPanel" class="notice small hide">
+    <strong id="resumeSummary"></strong>
+    <button id="discardSession" type="button" class="secondary">Discard saved quiz</button>
+  </div>
   <div class="actions">
+    <button id="resumeSession" type="button" class="hide">Resume saved quiz</button>
     <button id="start">Start quiz</button>
     <button id="studyBank" class="secondary">Study Incorrect Bank</button><button id="addOwnQuestion" type="button" class="secondary">Add Your Own Question</button>
   </div>
@@ -197,9 +202,6 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
   <p id="storageStatus" class="small storage"></p>
   <button type="button" class="secondary" hidden id="legacyRestore">Restore older shared progress into RnD</button>
   <p id="backupStatus" class="small" role="status"></p>
-  <div id="resumeSessionPanel" class="notice small hide"><strong>Saved quiz available.</strong>
-    <div class="actions"><button id="resumeSession" type="button">Resume saved quiz</button><button id="discardSession" type="button" class="secondary">Discard saved quiz</button></div>
-  </div>
 </section>
 <dialog id="confirmDialog"><p id="confirmMessage"></p><div class="actions"><button id="confirmYes" type="button" class="danger">Confirm</button><button id="confirmNo" type="button" class="secondary">Cancel</button></div></dialog>
 <dialog id="editDialog" style="width:min(650px,90vw);max-height:85vh;overflow:auto">
@@ -232,6 +234,7 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
     
     <button id="editCurrent" type="button" class="secondary">Edit question</button>
     <button id="removeBadQuestion" type="button" class="danger">Remove bad question</button>
+    <button id="pause" type="button" class="secondary">Pause and save</button>
     <button id="quit" class="secondary">End quiz</button>
   </div>
   <p class="small" style="margin-top:8px">
@@ -240,9 +243,10 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
 </section>
 
 <section class="panel hide" id="results">
-  <h2>Quiz complete</h2>
+  <h2 id="resultTitle">Quiz complete</h2>
+  <p id="completion"></p>
   <div class="statgrid">
-    <div class="stat"><b id="pct">0%</b><span class="small">Quiz score</span></div>
+    <div class="stat"><b id="pct">0%</b><span class="small">Accuracy</span></div>
     <div class="stat"><b id="correctCount">0</b><span class="small">Correct</span></div>
     <div class="stat"><b id="missedCount">0</b><span class="small">Missed</span></div>
     <div class="stat"><b id="bankAfter">0</b><span class="small">Incorrect bank</span></div>
@@ -386,6 +390,11 @@ function showResumeSessionPanel(){
   const panel=$("resumeSessionPanel");
   if(!panel) return;
   panel.classList.toggle("hide", !savedSession);
+  $("resumeSession").classList.toggle("hide", !savedSession);
+  if(savedSession){
+    const {active, index, answered}=savedSession;
+    $("resumeSummary").textContent=`Saved quiz · Question ${Number(index)+1} of ${active.length} · ${answered} answered`;
+  }
 }
 
 function restoreSavedSession(){
@@ -533,7 +542,6 @@ function markCoverageSeen(item){
   if(!base.some(q=>q.id===item.id)) return;
   const c=normalizeCoverage(lastSettings,base,false);
   c.seen[item.id]=true;
-  saveProgress();
   updateCoverageStatus();
 }
 function updateCoverageStatus(){
@@ -778,7 +786,8 @@ function renderRemovedList(){
 }
 
 
-function startQuiz(custom=null, forcedMode=null){
+async function startQuiz(custom=null, forcedMode=null){
+  if(savedSession && !await askConfirmation("Starting a new quiz will replace your saved quiz. Keep your study history and replace the quiz?")) return;
   let settings;
   if(custom){
     settings=lastSettings || {day:"All",order:"Mixed",source:"Random",size:custom.length,mode:"Adaptive"};
@@ -817,8 +826,8 @@ function render(){
   const item=active[index];
   if(!item){ finish(); return; }
 
-  markCoverageSeen(item);
   locked=item.answered;
+  markCoverageSeen(item);
 
   $("counter").textContent=`Question ${index+1} of ${active.length}`;
   $("scoreline").textContent=`Score: ${correct} / ${answered}`;
@@ -844,7 +853,8 @@ $("qtext").textContent=item.q;
   if(item.o.length===1 && !item.answered){
     const form=document.createElement("form");
     const label=document.createElement("label");label.textContent="Your answer";
-    const input=document.createElement("input");input.type="text";input.required=true;input.autocomplete="off";label.appendChild(input);
+    const input=document.createElement("input");input.type="text";input.required=true;input.autocomplete="off";input.value=item.draft || "";
+    label.appendChild(input);
     const submit=document.createElement("button");submit.type="submit";submit.textContent="Check answer";
     form.appendChild(label);form.appendChild(submit);holder.appendChild(form);
     form.onsubmit=e=>{e.preventDefault();if(!input.value.trim())return;item.typedAnswer=input.value.trim();answer(item.typedAnswer.toLowerCase()===item.o[0].trim().toLowerCase()?item.answer:-1,submit);};
@@ -1164,12 +1174,31 @@ function removeCurrentBadQuestion(){
   saveProgress();
 }
 
+function pauseQuiz(){
+  if(!quizInProgress) return;
+  const input=$("answers").querySelector("input");
+  if(input) active[index].draft=input.value;
+  saveProgress();
+  if(!storageAvailable){
+    alert("Unable to save in this browser. Use Save Progress to download your quiz before leaving.");
+    return;
+  }
+  savedSession=captureSession();
+  quizInProgress=false;
+  $("quiz").classList.add("hide");
+  $("setup").classList.remove("hide");
+  showResumeSessionPanel();
+  $("resumeSession").focus();
+}
+
 function finish(){
   quizInProgress=false;
   savedSession=null;
   $("quiz").classList.add("hide"); $("results").classList.remove("hide");
-  const pct=active.length ? Math.round((correct/active.length)*100) : 0;
-  $("pct").textContent=pct+"%";
+  const total=active.length;
+  $("resultTitle").textContent=total && answered===total ? "Quiz complete" : "Quiz ended";
+  $("completion").textContent=`Completion: ${answered} of ${total} answered · ${total-answered} unanswered`;
+  $("pct").textContent=answered ? Math.round(correct/answered*100)+"%" : "—";
   $("correctCount").textContent=correct;
   $("missedCount").textContent=missedThisQuiz.length;
   $("bankAfter").textContent=Object.values(progress).filter(s=>s.inBank).length;
@@ -1192,14 +1221,7 @@ function finish(){
 }
 
 function startBank(){
-  const settings={
-    day:$("day").value, order:$("order").value, source:$("source").value, format:$("format").value,
-    size:Number($("size").value), mode:"Incorrect"
-  };
-  lastSettings=settings;
-  const pool=buildQuiz(settings);
-  if(!pool.length){ alert("Your Incorrect Bank is empty for those filters."); return; }
-  startQuiz(pool);
+  return startQuiz(null,"Incorrect");
 }
 
 function progressFile(){
@@ -1272,7 +1294,11 @@ $("next").addEventListener("click",()=>{
   }
 });
 $("removeBadQuestion").addEventListener("click",removeCurrentBadQuestion);
-$("quit").addEventListener("click",finish);
+$("pause").addEventListener("click",pauseQuiz);
+$("quit").addEventListener("click",async ()=>{
+  if(answered<active.length && !await askConfirmation("End this quiz and clear its saved session? To return later, cancel and choose Pause and save.")) return;
+  finish();
+});
 $("again").addEventListener("click",()=>{ $("mode").value="Adaptive"; startQuiz(); });
 $("retry").addEventListener("click",()=>{ if(missedThisQuiz.length) startQuiz(missedThisQuiz.map(x=>ALL.find(q=>q.id===x.id))); });
 $("resultsBank").addEventListener("click",()=>{ $("results").classList.add("hide"); $("setup").classList.remove("hide"); startBank(); });
