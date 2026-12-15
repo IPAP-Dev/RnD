@@ -36,7 +36,7 @@ button:disabled { opacity:.55; cursor:not-allowed; }
 .qtext { white-space:pre-line; font-size:21px; line-height:1.35; font-weight:700; margin:12px 0 16px; }
 .answers { display:grid; gap:10px; }
 .answer { text-align:left; background:transparent; color:var(--text); border:1px solid var(--border); font-weight:500; }
-.answer:hover { border-color:var(--accent); }
+.answer:enabled:hover { border-color:var(--muted); }
 .answer.correct { border-color:var(--good); }
 .answer.wrong { border-color:var(--bad); }
 .feedback { margin-top:14px; padding:12px; border-radius:10px; border:1px solid var(--border); line-height:1.45; }
@@ -81,6 +81,10 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
 .compare p{margin:6px 0 10px;flex:1}
 .compare .ref{font-size:15px;font-weight:600;border:1px solid var(--border);border-radius:9px;background:var(--bg);text-align:center;padding:10px 8px}
 .compare strong{font-size:17px}
+.compare mark { color:inherit; background:#fff4c2; }
+@media (prefers-color-scheme: dark) {
+  .compare mark { background:#514622; }
+}
 
 .compare article{min-width:0;overflow-wrap:anywhere}
 .compare .ref{margin-top:auto}
@@ -983,7 +987,11 @@ function feedbackPanel(item){
   function card(correct, label, detail, slides, noteReference){
     const color=correct?"good":"bad";
     const heading=correct?"Correct answer":"Your answer";
-    const description=detail?`<p>${escapeHtml(detail)}</p>`:"";
+    let description="";
+    if(detail){
+      const text=escapeHtml(detail);
+      description=correct ? `<p><mark>${text}</mark></p>` : `<p>${text}</p>`;
+    }
     const references=[...new Set(slides.map(slide=>slideReference(slide,`${heading} · ${label}`)))];
     if(noteReference && !slides.some(({deck,number})=>noteReference.toLowerCase()===`${deck} · Slide ${number}`.toLowerCase())){
       references.unshift(`<div class="ref">${escapeHtml(noteReference)}</div>`);
