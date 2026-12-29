@@ -102,6 +102,18 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
 .compare .references .ref{margin:0}
 .compare button.ref{display:block;width:100%;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .compare button.ref:hover,.compare button.ref:focus-visible{border-color:var(--accent)}
+.mode-guide table { margin-top:12px; font-size:15px; line-height:1.45; }
+.mode-guide :is(th,td) { padding:10px; vertical-align:top; }
+.mode-guide thead { background:var(--soft); }
+.mode-guide tbody th { width:23%; }
+.mode-guide td:last-child { width:32%; }
+@media (max-width:600px) {
+  .mode-guide thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .mode-guide :is(table,tbody,tr,th,td) { display:block; }
+  .mode-guide tbody :is(th,td) { width:auto; padding:3px 0; border:0; }
+  .mode-guide tr { padding:10px 0; border-top:1px solid var(--border); }
+  .mode-guide td:last-child::before { content:"Purpose — "; font-weight:600; }
+}
 </style>
 </head>
 <body>
@@ -139,6 +151,36 @@ select{max-width:100%;min-width:0}table{border-collapse:collapse;width:100%}th,t
       <li>Before switching, tap <strong>Save Progress</strong>. Save the file to iCloud Drive or send it to your other device.</li>
       <li>On the other device, open the same link, tap <strong>Load Progress</strong>, and select that file.</li>
     </ol>
+  </details>
+  <details class="mode-guide">
+    <summary id="mode-guide-label">Study modes</summary>
+    <table aria-labelledby="mode-guide-label">
+      <thead>
+        <tr><th scope="col">Study mode</th><th scope="col">How it works</th><th scope="col">Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Adaptive</th>
+          <td>Prioritizes missed questions while introducing new ones.</td>
+          <td>Strengthen weak areas while continuing to learn.</td>
+        </tr>
+        <tr>
+          <th scope="row">Random</th>
+          <td>Randomly selects unseen questions first, then repeats previously seen questions as needed.</td>
+          <td>Assess overall knowledge.</td>
+        </tr>
+        <tr>
+          <th scope="row">New Questions Only</th>
+          <td>Presents questions you haven’t seen during the current coverage cycle.</td>
+          <td>Ensure complete exposure to the material.</td>
+        </tr>
+        <tr>
+          <th scope="row">Incorrect Bank Only</th>
+          <td>Presents missed or guessed questions until you answer each correctly three times in a row.</td>
+          <td>Eliminate knowledge gaps.</td>
+        </tr>
+      </tbody>
+    </table>
   </details>
 
   <div class="grid" style="margin-top:16px">
